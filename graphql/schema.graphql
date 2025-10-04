@@ -1,0 +1,202 @@
+type User {
+    id: ID!
+    name: String!
+    email: String!
+    orders: [Order!]! @hasMany
+    addresses: [Address!]! @hasMany
+    created_at: String!
+    updated_at: String!
+}
+
+type Address {
+    id: ID!
+    user: User! @belongsTo
+    title: String
+    street: String!
+    city: String!
+    state: String!
+    zip_code: String!
+    country: String!
+    is_default: Boolean!
+    full_address: String!
+    created_at: String!
+    updated_at: String!
+}
+
+type Product {
+    id: ID!
+    name: String!
+    description: String!
+    price: Float!
+    stock: Int!
+    brand: String!
+    in_stock: Boolean!
+    attributes: Json
+    created_at: String!
+    updated_at: String!
+}
+
+type Order {
+    id: ID!
+    user: User! @belongsTo
+    items: [OrderItem!]! @hasMany
+    total_amount: Float!
+    status: OrderStatus!
+    payment_status: String!
+    shipping_address: Json
+    created_at: String!
+    updated_at: String!
+}
+
+type OrderItem {
+    id: ID!
+    order: Order! @belongsTo
+    product: Product! @belongsTo
+    quantity: Int!
+    unit_price: Float!
+}
+
+enum OrderStatus {
+    PENDING @enum(value: "pending")
+    PROCESSING @enum(value: "processing")
+    COMPLETED @enum(value: "completed")
+    CANCELLED @enum(value: "cancelled")
+}
+
+input RegisterInput {
+    name: String!
+    email: String! @rules(apply: ["email", "unique:users,email"])
+    password: String! @rules(apply: ["min:8"])
+    password_confirmation: String!
+}
+
+input LoginInput {
+    email: String! @rules(apply: ["email"])
+    password: String!
+}
+
+input CreateProductInput {
+    name: String!
+    description: String!
+    price: Float!
+    stock: Int!
+    brand: String!
+    attributes: Json
+}
+
+input UpdateProductInput {
+    name: String
+    description: String
+    price: Float
+    stock: Int
+    brand: String
+    attributes: Json
+}
+
+input CheckoutInput {
+    product_id: ID!
+    quantity: Int! @rules(apply: ["min:1"])
+    shipping_address: AddressInput!
+}
+
+input AddressInput {
+    street: String!
+    city: String!
+    state: String!
+    zip_code: String!
+    country: String!
+}
+
+input UpdateProfileInput {
+    name: String
+    email: String @rules(apply: ["email"])
+    current_password: String
+    password: String @rules(apply: ["min:8"])
+    password_confirmation: String
+}
+
+input CreateAddressInput {
+    title: String
+    street: String!
+    city: String!
+    state: String!
+    zip_code: String!
+    country: String!
+    is_default: Boolean
+}
+
+input UpdateAddressInput {
+    title: String
+    street: String
+    city: String
+    state: String
+    zip_code: String
+    country: String
+    is_default: Boolean
+}
+
+input SearchFilterInput {
+    query: String
+    brand: String
+    min_price: Float
+    max_price: Float
+    in_stock: Boolean
+}
+
+type AuthPayload {
+    access_token: String!
+    token_type: String!
+    expires_in: Int!
+    user: User!
+}
+
+type CheckoutPayload {
+    order: Order!
+    payment_url: String
+}
+
+type SearchResult {
+    products: [Product!]!
+    total: Int!
+    took: Int!
+}
+
+type Query {
+    # Auth
+    me: User @auth
+
+    # Products
+    products: [Product!]! @all
+    product(id: ID! @eq): Product @find
+    searchProducts(filter: SearchFilterInput!): SearchResult! @field(resolver: "App\\GraphQL\\Queries\\SearchProductsResolver")
+
+    # Orders
+    orders: [Order!]! @all @guard
+    order(id: ID! @eq): Order @find @guard
+    myOrders: [Order!]! @guard @field(resolver: "App\\GraphQL\\Queries\\MyOrdersQuery")
+
+    # Addresses
+    myAddresses: [Address!]! @guard @field(resolver: "App\\GraphQL\\Queries\\MyAddressesQuery")
+}
+
+type Mutation {
+    # Auth
+    register(input: RegisterInput! @spread): AuthPayload! @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@register")
+    login(input: LoginInput! @spread): AuthPayload! @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@login")
+    logout: Boolean! @guard @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@logout")
+    refresh: AuthPayload! @guard @field(resolver: "App\\GraphQL\\Mutations\\AuthMutation@refresh")
+    updateProfile(input: UpdateProfileInput! @spread): User! @guard @field(resolver: "App\\GraphQL\\Mutations\\UpdateProfileMutation")
+
+    # Products
+    createProduct(input: CreateProductInput! @spread): Product! @guard
+    updateProduct(id: ID!, input: UpdateProductInput! @spread): Product! @guard
+    deleteProduct(id: ID!): Product! @guard @delete
+
+    # Addresses
+    createAddress(input: CreateAddressInput! @spread): Address! @guard @field(resolver: "App\\GraphQL\\Mutations\\CreateAddressMutation")
+    updateAddress(id: ID!, input: UpdateAddressInput! @spread): Address! @guard @field(resolver: "App\\GraphQL\\Mutations\\UpdateAddressMutation")
+    deleteAddress(id: ID!): Address! @guard @field(resolver: "App\\GraphQL\\Mutations\\DeleteAddressMutation")
+
+    # Checkout
+    checkout(input: CheckoutInput! @spread): CheckoutPayload! @guard
+}
